@@ -53,7 +53,14 @@ export default function SceneManager() {
   const videoSrc = useVideoUrl(currentScene?.video);
   const nextSceneId = currentScene?.next;
   const nextScene = nextSceneId ? SceneConfig[nextSceneId] : null;
-  const { autoNext } = currentScene;
+  const autoNext = currentScene?.autoNext;
+  const scoreBranch = currentScene?.scoreBranch;
+  const resetStory = useStoryStore((state) => state.resetStory);
+
+  // Saved scene id may no longer exist after a deploy : restart the story.
+  useEffect(() => {
+    if (hasHydrated && !currentScene) resetStory();
+  }, [hasHydrated, currentScene, resetStory]);
 
   const lockedVideoSrc = useMemo(() => {
     return videoSrc;
@@ -62,13 +69,13 @@ export default function SceneManager() {
 
   const getNextSceneByScore = useCallback(() => {
     const currentScore = useStoryStore.getState().score;
-    if (currentScene.scoreBranch) {
-      return currentScore >= currentScene.scoreBranch.threshold
-        ? currentScene.scoreBranch.pass
-        : currentScene.scoreBranch.fail;
+    if (scoreBranch) {
+      return currentScore >= scoreBranch.threshold
+        ? scoreBranch.pass
+        : scoreBranch.fail;
     }
     return nextSceneId;
-  }, [currentScene.scoreBranch, nextSceneId]);
+  }, [scoreBranch, nextSceneId]);
 
   useEffect(() => {
     let spinnerTimer: ReturnType<typeof setTimeout>;
@@ -170,11 +177,11 @@ export default function SceneManager() {
     canProceedRef.current = true;
     setCanProceed(true);
 
-    if (currentScene.scoreBranch) {
+    if (scoreBranch) {
       const target = getNextSceneByScore();
       if (target) goToScene(target);
     }
-  }, [currentScene.scoreBranch, getNextSceneByScore, goToScene]);
+  }, [scoreBranch, getNextSceneByScore, goToScene]);
 
   // Preload Management
   const preloadUrls = useMemo(() => {

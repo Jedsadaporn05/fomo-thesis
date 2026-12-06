@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAudioStore } from "@/src/store/useAudioStore";
+import { useShallow } from "zustand/react/shallow";
 import { useStoryStore } from "@/src/store/useStoryStore";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -89,7 +90,18 @@ export default function Navbar() {
     toggleSfxMute,
     bgmEnabled,
     sfxEnabled,
-  } = useAudioStore();
+  } = useAudioStore(
+    useShallow((state) => ({
+      bgmVolume: state.bgmVolume,
+      sfxVolume: state.sfxVolume,
+      setBgmVolume: state.setBgmVolume,
+      setSfxVolume: state.setSfxVolume,
+      toggleBgmMute: state.toggleBgmMute,
+      toggleSfxMute: state.toggleSfxMute,
+      bgmEnabled: state.bgmEnabled,
+      sfxEnabled: state.sfxEnabled,
+    })),
+  );
 
   const handleExitDialogOpenChange = (open: boolean) => {
     setIsExitStory(open);

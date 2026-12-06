@@ -1,5 +1,7 @@
 import { Howl, Howler } from "howler";
 
+let silentHowl: Howl | null = null;
+
 export function unlockAudio() {
   if (Howler.ctx && Howler.ctx.state === "suspended") {
     Howler.ctx
@@ -10,14 +12,14 @@ export function unlockAudio() {
       .catch((e) => console.error("Failed to resume context:", e));
   }
 
-  const silent = new Howl({
+  silentHowl ??= new Howl({
     src: [
       "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=",
     ],
     volume: 0,
   });
 
-  silent.play();
+  silentHowl.play();
 }
 
 export function waitForGestureAndPlay(onUnlocked: () => void) {
