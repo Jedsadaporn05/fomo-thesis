@@ -5,6 +5,8 @@ import { persist } from "zustand/middleware";
 
 type Permission = "unknown" | "granted" | "denied";
 
+const sfxCache = new Map<string, Howl>();
+
 interface AudioState {
   _hasHydrated: boolean;
   setHasHydrated: (v: boolean) => void;
@@ -186,7 +188,15 @@ export const useAudioStore = create<AudioState>()(
         playSFX: (_key, src) => {
           const { permission, sfxEnabled, sfxVolume } = get();
           if (permission !== "granted" || !sfxEnabled || sfxVolume <= 0) return;
-          new Howl({ src: [src], volume: sfxVolume }).play();
+
+          // Reuse one Howl per src to avoid leaking instances.
+          let sfx = sfxCache.get(src);
+          if (!sfx) {
+            sfx = new Howl({ src: [src], volume: sfxVolume });
+            sfxCache.set(src, sfx);
+          }
+          const soundId = sfx.play();
+          sfx.volume(sfxVolume, soundId);
         },
         toggleSfxMute: () => {
           const { permission, sfxEnabled, grantPermission } = get();

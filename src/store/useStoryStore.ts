@@ -79,6 +79,23 @@ export const useStoryStore = create<StoryState>()(
       name: "scene-history",
       storage: createJSONStorage(() => sessionStorage),
 
+      // Persist progress only, transient UI flags must reset on reload.
+      partialize: (state) => ({
+        currentSceneId: state.currentSceneId,
+        isStoryStarted: state.isStoryStarted,
+        score: state.score,
+        history: state.history,
+        completedInteractions: state.completedInteractions,
+      }),
+
+      // Drop transient flags saved by older versions.
+      merge: (persisted, current) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { isPaused, isInteractionPaused, _hasHydrated, ...progress } =
+          (persisted ?? {}) as Partial<StoryState>;
+        return { ...current, ...progress };
+      },
+
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },

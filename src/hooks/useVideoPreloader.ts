@@ -70,8 +70,6 @@ export function useVideoPreloader(
   urls: (string | undefined)[],
   delayMs: number = 2000,
 ) {
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const abortedRef = useRef(false);
   const urlsRef = useRef(urls);
 
   urlsRef.current = urls;
@@ -82,12 +80,15 @@ export function useVideoPreloader(
     const validUrls = urlsRef.current.filter((url): url is string => !!url);
     if (validUrls.length === 0) return;
 
-    abortedRef.current = false;
+    // Per-run state, so a newer run can't revive an older queue.
+    let cancelled = false;
+    let activeUrl: string | null = null;
+    let activeController: AbortController | null = null;
 
-    timeoutRef.current = setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       const preloadQueue = async () => {
         for (const url of validUrls) {
-          if (abortedRef.current) break;
+          if (cancelled) break;
 
           let entry = globalCache.get(url);
 
@@ -109,6 +110,8 @@ export function useVideoPreloader(
 
           entry.status = "loading";
           entry.controller = controller;
+          activeUrl = url;
+          activeController = controller;
           notify();
 
           try {
@@ -121,13 +124,7 @@ export function useVideoPreloader(
 
             const blob = await response.blob();
 
-            if (abortedRef.current) {
-              entry.status = "pending";
-              entry.controller = null;
-              notify();
-              break;
-            }
-
+            // Keep finished downloads even if cancelled : the next run may have skipped this URL.
             entry.blobUrl = URL.createObjectURL(blob);
             entry.status = "loaded";
             entry.controller = null;
@@ -140,10 +137,12 @@ export function useVideoPreloader(
             }
             entry.controller = null;
           } finally {
+            activeUrl = null;
+            activeController = null;
             notify();
           }
 
-          if (!abortedRef.current) {
+          if (!cancelled) {
             await new Promise((r) => setTimeout(r, DELAY_BETWEEN_LOADS_MS));
           }
         }
@@ -153,8 +152,14 @@ export function useVideoPreloader(
     }, delayMs);
 
     return () => {
-      abortedRef.current = true;
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      cancelled = true;
+      clearTimeout(timeoutId);
+
+      // Abort the in-flight download unless the next URLs still need it.
+      if (activeController && activeUrl) {
+        const stillNeeded = urlsRef.current.includes(activeUrl);
+        if (!stillNeeded) activeController.abort();
+      }
 
       // Smart Pruning
       if (globalCache.size > MAX_PRELOAD_CACHE) {
